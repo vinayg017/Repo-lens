@@ -1,3 +1,12 @@
+---
+title: RepoLens
+emoji: 🔍
+colorFrom: red
+colorTo: yellow
+sdk: docker
+app_port: 7860
+---
+
 # RepoLens — AI Codebase Assistant
 
 RepoLens lets developers paste any public GitHub repository URL and ask questions to understand architecture, trace bugs, and plan new features—grounded in actual source files with clickable `file:line` citations.

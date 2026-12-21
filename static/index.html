@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoLens — Codebase Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #FAF6F0;
+      --cream-card: #FFFDF9;
+      --linen: #F2EAE0;
+      --sand: #E2D5C5;
+      --burgundy: #6B1D2F;
+      --burgundy-dark: #4A111F;
+      --burgundy-soft: #8D2B42;
+      --blush: #F6E9EC;
+      --ink: #000000;
+      --muted: #1A1A1A;
+      --green: #1B5E3F;
+      --green-bg: #E7F4ED;
+      --code-bg: #221317;
+      --code-header: #2E1A20;
+      --code-text: #F5ECE2;
+      --hl-bg: rgba(168, 52, 79, 0.28);
+      --hl-border: #E07A8F;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-display: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--cream);
+      color: var(--ink);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      padding: 15px 24px;
+      background: var(--burgundy-dark);
+      color: var(--cream);
+      border-bottom: 3px solid var(--burgundy-soft);
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--cream);
+      color: var(--burgundy-dark);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #FFFDF9;
+    }
+    .brand-sub {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #E2C6CC;
+      margin-top: 2px;
+    }
+
+    .url-bar {
+      display: flex;
+      flex: 1;
+      gap: 8px;
+      min-width: 280px;
+      max-width: 640px;
+    }
+    .url-bar input {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(250, 246, 240, 0.28);
+      background: rgba(255, 253, 249, 0.96);
+      color: var(--ink);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .url-bar input:focus {
+      border-color: var(--cream);
+      box-shadow: 0 0 0 3px rgba(250, 246, 240, 0.24);
+    }
+    .btn-header {
+      padding: 10px 18px;
+      border-radius: 9px;
+      border: 1px solid rgba(250, 246, 240, 0.35);
+      background: var(--cream);
+      color: var(--burgundy-dark);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-header:hover:not(:disabled) { background: #FFFFFF; }
+    .btn-header:active:not(:disabled) { transform: scale(0.98); }
+    .btn-header:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .status-pill {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 253, 249, 0.14);
+      border: 1px solid rgba(255, 253, 249, 0.25);
+      color: #F7ECEE;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #E2C6CC; }
+    .status-pill.busy .dot { background: #FBBF24; animation: pulse 1.1s infinite; }
+    .status-pill.ready { background: var(--green-bg); color: var(--green); border-color: #B7E1CA; }
+    .status-pill.ready .dot { background: var(--green); }
+    .status-pill.error { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+    .status-pill.error .dot { background: #DC2626; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    /* Main Split Layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr 300px; }
+    }
+
+    /* Chat Pane */
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--sand);
+      background: var(--cream);
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Highlighted Welcome Card */
+    .welcome-card {
+      background: linear-gradient(135deg, #FFFDF9 0%, var(--blush) 100%);
+      border: 1px solid #DFC2C9;
+      border-left: 5px solid var(--burgundy);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 16px rgba(107, 29, 47, 0.08);
+    }
+    .welcome-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #000000;
+      background: #FFFFFF;
+      border: 1px solid #C8A6AF;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .welcome-card h2 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: #000000;
+      margin-bottom: 6px;
+    }
+    .welcome-card p {
+      font-size: 13.5px;
+      color: #000000;
+      line-height: 1.55;
+      margin-bottom: 12px;
+    }
+    .welcome-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 720px) { .welcome-steps { grid-template-columns: 1fr; } }
+    .step-box {
+      background: var(--cream-card);
+      border: 1px solid #E6D5D9;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: #000000;
+    }
+    .step-box strong { display: block; color: #000000; margin-bottom: 2px; }
+
+    /* Live Repo Indexing Progress Card */
+    .repo-status-card {
+      background: var(--cream-card);
+      border: 1px solid var(--sand);
+      border-left: 5px solid var(--burgundy);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #000000;
+      box-shadow: 0 3px 12px rgba(74, 17, 31, 0.06);
+    }
+    .repo-status-card.ready {
+      background: #F1FAF4;
+      border-color: #B7E1CA;
+      border-left-color: var(--green);
+    }
+    .repo-status-card.error {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+      border-left-color: #DC2626;
+    }
+    .repo-status-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14.5px;
+      margin-bottom: 6px;
+    }
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2.5px solid #D9B0BA;
+      border-top-color: var(--burgundy);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .stage-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .stage-pill {
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--linen);
+      border: 1px solid var(--sand);
+      color: #000000;
+      opacity: 0.55;
+    }
+    .stage-pill.active { opacity: 1; background: var(--blush); border-color: var(--burgundy); font-weight: 600; }
+    .stage-pill.done { opacity: 1; background: var(--green-bg); border-color: #9ED6B8; font-weight: 600; }
+
+    /* Message Bubbles */
+    .msg { max-width: 92%; word-break: break-word; }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--burgundy);
+      color: var(--cream);
+      padding: 12px 16px;
+      border-radius: 14px;
+      border-bottom-right-radius: 4px;
+      font-size: 14px;
+      line-height: 1.5;
+      box-shadow: 0 3px 10px rgba(74, 17, 31, 0.16);
+    }
+
+    /* Expressive Agent Answer Card */
+    .msg.bot {
+      align-self: flex-start;
+      width: 100%;
+      background: var(--cream-card);
+      border: 1px solid var(--sand);
+      border-left: 5px solid var(--burgundy);
+      border-radius: 14px;
+      border-bottom-left-radius: 4px;
+      padding: 16px 18px;
+      box-shadow: 0 6px 20px rgba(74, 17, 31, 0.08);
+      font-size: 14.2px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+    .bot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--linen);
+    }
+    .bot-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #000000;
+    }
+    .bot-label-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--burgundy);
+      transform: rotate(45deg);
+    }
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tool-chip {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: var(--linen);
+      color: #000000;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--sand);
+    }
+
+    .msg.bot h3, .msg.bot h4 {
+      font-family: var(--font-display);
+      margin: 12px 0 6px;
+      color: #000000;
+    }
+    .msg.bot h3 { font-size: 16px; }
+    .msg.bot h4 { font-size: 14.5px; }
+    .msg.bot p { margin-bottom: 9px; color: #000000; }
+    .msg.bot p:last-child { margin-bottom: 0; }
+    .msg.bot ul { padding-left: 20px; margin: 6px 0 10px; color: #000000; }
+    .msg.bot li { margin-bottom: 5px; }
+    .msg.bot strong { color: #000000; }
+    .msg.bot code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--linen);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--sand);
+      color: #000000;
+    }
+
+    .code-block-wrap {
+      margin: 11px 0;
+      border-radius: 10px;
+      border: 1px solid #3A2229;
+      background: var(--code-bg);
+      overflow: hidden;
+    }
+    .code-block-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: var(--code-header);
+      font-size: 11px;
+      color: #D8C5CA;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .copy-btn {
+      background: transparent;
+      border: 1px solid rgba(250, 246, 240, 0.25);
+      color: var(--cream);
+      border-radius: 5px;
+      padding: 2px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(250, 246, 240, 0.12); }
+    .code-block-wrap pre {
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: "Cascadia Code", ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--code-text);
+    }
+    .code-block-wrap pre code { background: none; border: none; padding: 0; color: inherit; }
+
+    .cite-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #000000;
+      background: var(--blush);
+      border: 1px solid #C899A5;
+      padding: 1px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .cite-link:hover { background: #EDD3D9; border-color: var(--burgundy); }
+
+    .cite-tray {
+      margin-top: 12px;
+      padding: 9px 11px;
+      background: var(--linen);
+      border-radius: 9px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #000000;
+    }
+
+    .feedback-row {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--linen);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .fb-btn {
+      background: var(--cream);
+      border: 1px solid var(--sand);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #000000;
+      cursor: pointer;
+    }
+    .fb-btn:hover { color: #000000; border-color: var(--burgundy-soft); }
+    .fb-btn.voted { border-color: var(--burgundy); color: #000000; background: var(--blush); font-weight: 600; }
+
+    /* Starters & Input */
+    .starters {
+      display: flex;
+      gap: 8px;
+      padding: 9px 24px;
+      flex-wrap: wrap;
+      background: var(--linen);
+      border-top: 1px solid var(--sand);
+    }
+    .starter-chip {
+      background: var(--cream-card);
+      border: 1px solid var(--sand);
+      color: #000000;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .starter-chip:hover { background: var(--blush); border-color: var(--burgundy); }
+
+    .chat-input {
+      padding: 13px 24px;
+      border-top: 1px solid var(--sand);
+      display: flex;
+      gap: 10px;
+      background: var(--cream-card);
+    }
+    .chat-input input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--sand);
+      background: var(--cream);
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input input:focus { border-color: var(--burgundy); }
+    .btn-ask {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: none;
+      background: var(--burgundy);
+      color: var(--cream);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    .btn-ask:hover:not(:disabled) { background: var(--burgundy-soft); }
+    .btn-ask:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Right Pane: Proof & Repo Explorer */
+    .right-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--code-bg);
+      color: var(--code-text);
+      overflow: hidden;
+    }
+    .pane-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid #3C242B;
+      background: var(--code-header);
+      height: 44px;
+    }
+    .tab-group { display: flex; gap: 4px; height: 100%; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #BA9EA5;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+    .tab-btn.active { color: var(--cream); border-bottom-color: var(--hl-border); }
+    .code-meta {
+      font-size: 11.5px;
+      font-family: ui-monospace, Consolas, monospace;
+      color: #D8C2C7;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+    }
+
+    .pane-content { flex: 1; overflow: auto; }
+    .file-list { padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+    .file-item {
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--code-text);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .file-item:hover { background: #361F26; color: #F5B8C4; }
+
+    .code-body {
+      padding: 12px 0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.58;
+    }
+    .code-line { display: flex; padding: 0 14px; white-space: pre; }
+    .code-line.hl { background: var(--hl-bg); border-left: 3px solid var(--hl-border); }
+    .ln { width: 44px; color: #8F727A; user-select: none; flex-shrink: 0; }
+    .empty-state { padding: 28px 22px; color: #C2A9AF; font-size: 13px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div class="brand-text">
+        <span class="brand-title">RepoLens</span>
+        <span class="brand-sub">Codebase Intelligence</span>
+      </div>
+    </div>
+    <div class="url-bar">
+      <input id="repoUrl" type="text" value="https://github.com/pallets/markupsafe" placeholder="Paste any public GitHub repo URL..." />
+      <button id="analyzeBtn" class="btn-header" onclick="analyzeRepo()">Analyze Repo</button>
+    </div>
+    <span id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">Ready to index</span></span>
+  </header>
+
+  <main>
+    <section class="chat-pane">
+      <div id="messages" class="messages">
+        <div class="welcome-card">
+          <span class="welcome-badge">Start Here</span>
+          <h2>Understand, debug &amp; extend any GitHub repository</h2>
+          <p>Drop a repository link above to index its functions and classes. Every answer investigates the real files first and links back to exact source lines so you can verify everything.</p>
+          <div class="welcome-steps">
+            <div class="step-box"><strong>1. Index Repo</strong>Click <em>Analyze Repo</em> above to clone &amp; map the code.</div>
+            <div class="step-box"><strong>2. Ask Anything</strong>Explore architecture, trace bugs, or plan new features.</div>
+            <div class="step-box"><strong>3. Verify Proof</strong>Click any <code>file:line</code> tag to inspect highlighted code.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="starters">
+        <button class="starter-chip" onclick="useStarter('How is this project structured?')">📁 Project structure</button>
+        <button class="starter-chip" onclick="useStarter('How does Markup escape HTML characters?')">🔍 How escaping works</button>
+        <button class="starter-chip" onclick="useStarter('I want to add a helper function—where should it go and what code should I write?')">✨ Plan a new feature</button>
+      </div>
+
+      <div class="chat-input">
+        <input id="questionInput" type="text" placeholder="Ask about architecture, bugs, or adding features..." disabled onkeydown="if(event.key==='Enter') sendQuestion()" />
+        <button id="sendBtn" class="btn-ask" onclick="sendQuestion()" disabled>Ask</button>
+      </div>
+    </section>
+
+    <aside class="right-pane">
+      <div class="pane-tabs">
+        <div class="tab-group">
+          <button id="tabCode" class="tab-btn active" onclick="switchTab('code')">Citation Proof</button>
+          <button id="tabFiles" class="tab-btn" onclick="switchTab('files')">Repo Files</button>
+        </div>
+        <span id="codeMeta" class="code-meta">No file open</span>
+      </div>
+
+      <div id="codeView" class="pane-content">
+        <div id="codeBody" class="code-body">
+          <div class="empty-state">Click any citation pill inside an answer (or switch to <strong>Repo Files</strong>) to inspect the actual code lines here.</div>
+        </div>
+      </div>
+
+      <div id="filesView" class="pane-content" style="display: none;">
+        <div id="fileList" class="file-list">
+          <div class="empty-state">Index a repository first to browse its files.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const sessionId = Math.random().toString(36).slice(2, 10);
+    let currentRepoId = null;
+
+    function setStatus(text, kind = "") {
+      document.getElementById("statusText").textContent = text;
+      document.getElementById("statusPill").className = "status-pill " + kind;
+    }
+
+    function switchTab(tab) {
+      document.getElementById("tabCode").classList.toggle("active", tab === "code");
+      document.getElementById("tabFiles").classList.toggle("active", tab === "files");
+      document.getElementById("codeView").style.display = tab === "code" ? "block" : "none";
+      document.getElementById("filesView").style.display = tab === "files" ? "block" : "none";
+    }
+
+    let activeStatusCard = null;
+
+    function renderRepoCard(state, title, detail) {
+      const box = document.getElementById("messages");
+      if (!activeStatusCard) {
+        activeStatusCard = document.createElement("div");
+        box.appendChild(activeStatusCard);
+      }
+      activeStatusCard.className = "repo-status-card " + (state === "ready" ? "ready" : state === "error" ? "error" : "");
+
+      const order = ["cloning", "chunking", "indexing", "ready"];
+      const idx = order.indexOf(state);
+      const pillClass = (stepIdx) => {
+        if (state === "ready" || idx > stepIdx) return "stage-pill done";
+        if (idx === stepIdx) return "stage-pill active";
+        return "stage-pill";
+      };
+
+      const iconHtml =
+        state === "ready"
+          ? "<span>✅</span>"
+          : state === "error"
+          ? "<span>⚠️</span>"
+          : '<span class="spinner"></span>';
+
+      activeStatusCard.innerHTML = `
+        <div class="repo-status-top">${iconHtml}<span>${escapeHtml(title)}</span></div>
+        <div style="font-size: 13.5px; line-height: 1.5;">${detail}</div>
+        ${state !== "error" ? `
+          <div class="stage-pills">
+            <span class="${pillClass(0)}">1. Clone Repo</span>
+            <span class="${pillClass(1)}">2. Parse AST</span>
+            <span class="${pillClass(2)}">3. Build Search Index</span>
+            <span class="${pillClass(3)}">4. Ready</span>
+          </div>` : ""}
+      `;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function analyzeRepo() {
+      const url = document.getElementById("repoUrl").value.trim();
+      if (!url) return;
+
+      activeStatusCard = null;
+      const btn = document.getElementById("analyzeBtn");
+      btn.disabled = true;
+      btn.textContent = "Working...";
+      document.getElementById("questionInput").disabled = true;
+      document.getElementById("sendBtn").disabled = true;
+      setStatus("Starting...", "busy");
+      renderRepoCard("cloning", "Working on repository...", `Preparing <code>${escapeHtml(url)}</code>`);
+
+      try {
+        const res = await fetch("/api/repos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo_url: url })
+        });
+        const job = await res.json();
+        if (!res.ok) throw new Error(job.detail || "Failed to submit repo");
+
+        if (job.status === "ready") {
+          onRepoReady(job);
+          return;
+        }
+        pollJob(job.job_id);
+      } catch (err) {
+        setStatus("Error: " + err.message, "error");
+        renderRepoCard("error", "Could not index repository", escapeHtml(err.message));
+        btn.disabled = false;
+        btn.textContent = "Analyze Repo";
+      }
+    }
+
+    async function pollJob(jobId) {
+      const timer = setInterval(async () => {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        const job = await res.json();
+        setStatus(job.message, "busy");
+
+        if (job.status === "ready") {
+          clearInterval(timer);
+          onRepoReady(job);
+        } else if (job.status === "error") {
+          clearInterval(timer);
+          setStatus("Error: " + job.message, "error");
+          renderRepoCard("error", "Indexing failed", escapeHtml(job.message));
+          const btn = document.getElementById("analyzeBtn");
+          btn.disabled = false;
+          btn.textContent = "Analyze Repo";
+        } else {
+          renderRepoCard(job.status, "Working on repository...", escapeHtml(job.message));
+        }
+      }, 800);
+    }
+
+    async function onRepoReady(job) {
+      currentRepoId = job.repo_id;
+      setStatus(`${job.repo_id} · ${job.file_count} files · ${job.chunk_count} chunks`, "ready");
+      renderRepoCard(
+        "ready",
+        `Repository Ready: ${job.repo_id}`,
+        `Indexed <strong>${job.file_count} files</strong> into <strong>${job.chunk_count} chunks</strong>. You can now ask questions below or pick a starter prompt!`
+      );
+      activeStatusCard = null;
+      const btn = document.getElementById("analyzeBtn");
+      btn.disabled = false;
+      btn.textContent = "Analyze Repo";
+      document.getElementById("questionInput").disabled = false;
+      document.getElementById("sendBtn").disabled = false;
+      document.getElementById("questionInput").focus();
+      await loadRepoFiles(job.repo_id);
+    }
+
+    async function loadRepoFiles(repoId) {
+      const res = await fetch(`/api/files?repo_id=${encodeURIComponent(repoId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = document.getElementById("fileList");
+      list.innerHTML = "";
+      data.files.forEach((filePath) => {
+        const btn = document.createElement("button");
+        btn.className = "file-item";
+        btn.textContent = "📄 " + filePath;
+        btn.addEventListener("click", () => {
+          switchTab("code");
+          openCitation(filePath, 1, 80);
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    function useStarter(text) {
+      const input = document.getElementById("questionInput");
+      if (input.disabled) return;
+      input.value = text;
+      sendQuestion();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function extractUniqueCitations(raw) {
+      const seen = new Set();
+      const list = [];
+      const regex = /([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]+):(\d+)(?:-(\d+))?/g;
+      let m;
+      while ((m = regex.exec(raw)) !== null) {
+        const label = m[0];
+        if (!seen.has(label)) {
+          seen.add(label);
+          list.push({ label, path: m[1], start: Number(m[2]), end: Number(m[3] || m[2]) });
+        }
+      }
+      return list;
+    }
+
+    function renderMarkdown(raw) {
+      const parts = raw.split(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g);
+      let html = "";
+      for (let i = 0; i < parts.length; i += 3) {
+        let textChunk = escapeHtml(parts[i] || "");
+        textChunk = textChunk.replace(/^### (.*)$/gm, "<h4>$1</h4>");
+        textChunk = textChunk.replace(/^## (.*)$/gm, "<h3>$1</h3>");
+        textChunk = textChunk.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        textChunk = textChunk.replace(
+          /`([^`\n]+)`|([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]+):(\d+)(?:-(\d+))?/g,
+          (match, inlineCode, path, s, e) => {
+            if (inlineCode !== undefined) {
+              const cite = inlineCode.match(/^([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]+):(\d+)(?:-(\d+))?$/);
+              if (cite) {
+                const end = cite[3] || cite[2];
+                return `<span class="cite-link" onclick="openCitation('${cite[1]}', ${cite[2]}, ${end})">📄 ${inlineCode}</span>`;
+              }
+              return `<code>${inlineCode}</code>`;
+            }
+            const end = e || s;
+            return `<span class="cite-link" onclick="openCitation('${path}', ${s}, ${end})">📄 ${match}</span>`;
+          }
+        );
+
+        const lines = textChunk.split("\n");
+        let inList = false;
+        for (const line of lines) {
+          const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+          if (bullet) {
+            if (!inList) { html += "<ul>"; inList = true; }
+            html += `<li>${bullet[1]}</li>`;
+          } else {
+            if (inList) { html += "</ul>"; inList = false; }
+            if (line.trim().startsWith("<h")) html += line;
+            else if (line.trim()) html += `<p>${line}</p>`;
+          }
+        }
+        if (inList) html += "</ul>";
+
+        if (i + 2 < parts.length) {
+          const lang = escapeHtml(parts[i + 1] || "code");
+          const codeBody = escapeHtml(parts[i + 2] || "");
+          html += `
+            <div class="code-block-wrap">
+              <div class="code-block-top">
+                <span>${lang || "code"}</span>
+                <button class="copy-btn" onclick="copyBlock(this)">Copy</button>
+              </div>
+              <pre><code>${codeBody}</code></pre>
+            </div>`;
+        }
+      }
+      return html;
+    }
+
+    function copyBlock(btn) {
+      const code = btn.closest(".code-block-wrap").querySelector("code").textContent;
+      navigator.clipboard.writeText(code);
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy"), 1500);
+    }
+
+    async function sendQuestion() {
+      const input = document.getElementById("questionInput");
+      const question = input.value.trim();
+      if (!question || !currentRepoId) return;
+
+      input.value = "";
+      appendUserMessage(question);
+      const thinkingEl = appendBotThinking();
+      document.getElementById("sendBtn").disabled = true;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo_id: currentRepoId, session_id: sessionId, question })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Chat error");
+        renderBotMessage(thinkingEl, question, data.answer, data.tools_used || []);
+      } catch (err) {
+        thinkingEl.textContent = "Error: " + err.message;
+      } finally {
+        document.getElementById("sendBtn").disabled = false;
+      }
+    }
+
+    function appendUserMessage(text) {
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "msg user";
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function appendBotThinking() {
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerHTML = `
+        <div class="bot-header">
+          <span class="bot-label"><span class="bot-label-dot"></span>RepoLens Investigating...</span>
+        </div>
+        <p style="color: var(--muted);">Searching symbols and reading source files...</p>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function renderBotMessage(el, question, answer, tools) {
+      el.innerHTML = "";
+
+      const header = document.createElement("div");
+      header.className = "bot-header";
+      header.innerHTML = `
+        <span class="bot-label"><span class="bot-label-dot"></span>RepoLens Findings</span>
+        <span style="font-size: 11.5px; color: var(--muted);">${tools.length} lookup${tools.length === 1 ? "" : "s"}</span>
+      `;
+      el.appendChild(header);
+
+      if (tools.length) {
+        const tDiv = document.createElement("div");
+        tDiv.className = "tools";
+        tools.forEach((t) => {
+          const chip = document.createElement("span");
+          chip.className = "tool-chip";
+          chip.textContent = t;
+          tDiv.appendChild(chip);
+        });
+        el.appendChild(tDiv);
+      }
+
+      const body = document.createElement("div");
+      body.innerHTML = renderMarkdown(answer);
+      el.appendChild(body);
+
+      const cites = extractUniqueCitations(answer);
+      if (cites.length) {
+        const tray = document.createElement("div");
+        tray.className = "cite-tray";
+        tray.innerHTML = "<strong>Sources:</strong>";
+        cites.forEach((c) => {
+          const span = document.createElement("span");
+          span.className = "cite-link";
+          span.textContent = "📄 " + c.label;
+          span.addEventListener("click", () => openCitation(c.path, c.start, c.end));
+          tray.appendChild(span);
+        });
+        el.appendChild(tray);
+      }
+
+      const fb = document.createElement("div");
+      fb.className = "feedback-row";
+      const upBtn = document.createElement("button");
+      upBtn.className = "fb-btn";
+      upBtn.textContent = "👍 Helpful";
+      upBtn.addEventListener("click", () => sendFeedback(upBtn, question, "up"));
+
+      const downBtn = document.createElement("button");
+      downBtn.className = "fb-btn";
+      downBtn.textContent = "👎 Needs work";
+      downBtn.addEventListener("click", () => sendFeedback(downBtn, question, "down"));
+
+      fb.appendChild(upBtn);
+      fb.appendChild(downBtn);
+      el.appendChild(fb);
+      document.getElementById("messages").scrollTop = document.getElementById("messages").scrollHeight;
+    }
+
+    async function sendFeedback(btn, question, rating) {
+      await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo_id: currentRepoId, question, rating })
+      });
+      btn.parentElement.querySelectorAll(".fb-btn").forEach((b) => b.classList.remove("voted"));
+      btn.classList.add("voted");
+    }
+
+    async function openCitation(path, start, end) {
+      switchTab("code");
+      document.getElementById("codeMeta").textContent = `${path}:${start}-${end}`;
+      const body = document.getElementById("codeBody");
+      body.innerHTML = `<div class="empty-state">Loading ${escapeHtml(path)}...</div>`;
+
+      const res = await fetch(`/api/file?repo_id=${encodeURIComponent(currentRepoId)}&path=${encodeURIComponent(path)}&start=${start}&end=${end}`);
+      const data = await res.json();
+      if (!res.ok) {
+        body.innerHTML = `<div class="empty-state">${escapeHtml(data.detail || "Could not load file.")}</div>`;
+        return;
+      }
+
+      body.innerHTML = data.lines
+        .map((line) => `<div class="code-line ${line.highlighted ? "hl" : ""}"><span class="ln">${line.num}</span><span>${escapeHtml(line.text)}</span></div>`)
+        .join("");
+
+      const firstHl = body.querySelector(".code-line.hl");
+      if (firstHl) firstHl.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  </script>
+</body>
+</html>

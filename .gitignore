@@ -1,0 +1,11 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+
+# Environment variables / API keys (never commit secrets!)
+.env
+
+# Cloned target repositories & local vector data
+data/
+repos/

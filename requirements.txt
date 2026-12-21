@@ -2,7 +2,6 @@ fastapi
 uvicorn
 google-genai
 python-dotenv
-fastembed
 rank-bm25
 numpy
 tree-sitter

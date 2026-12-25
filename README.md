@@ -63,11 +63,19 @@ Evaluated across 8 golden developer questions (78 chunks, `top_k=5`):
 
 ## Known Limitations
 
-- Use public GitHub repository URLs in the form `https://github.com/owner/repo` (an optional `.git` suffix is accepted).
-- Repository clones and indexes may be reused rather than refreshed from upstream on every request.
-- The index skips ignored folders, lockfiles, unsupported extensions, and files larger than 200 KB.
+- Only public GitHub repository URLs are supported, using `https://github.com/owner/repo` (an optional `.git` suffix is accepted).
+- Repositories are cached by owner and repository name. Repeated requests may reuse an existing clone or index rather than fetching the latest upstream changes.
+- The index skips symlinks, ignored folders, lockfiles, unsupported extensions, and files larger than 200 KB.
 - Retrieval metrics above are from eight questions on one repository; they are not a general accuracy estimate. Citation answers should be checked against the referenced source.
 - Embedding and chat calls require Gemini API access and may be limited by service quotas.
+
+## Run Offline Regression Tests
+
+```bash
+python -m unittest -v test_ingest
+```
+
+These tests do not clone repositories or call Gemini.
 
 ## Run Evaluation
 

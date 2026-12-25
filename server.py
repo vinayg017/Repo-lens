@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from agent import RepoAgent
 from chunker import chunk_repo
-from ingest import clone_repo, read_code_files
+from ingest import clone_repo, github_repo_identity, read_code_files
 from search import HybridIndex
 
 app = FastAPI(title="GitHub Repo Assistant", version="1.0.0")
@@ -49,7 +49,7 @@ def _index_repo_job(job_id: str, repo_url: str) -> None:
         JOBS[job_id]["status"] = "cloning"
         JOBS[job_id]["message"] = "Cloning repository..."
         repo_dir = clone_repo(repo_url, base_dir=REPOS_BASE)
-        repo_id = repo_dir.name
+        _, repo_id = github_repo_identity(repo_url)
 
         JOBS[job_id]["status"] = "chunking"
         JOBS[job_id]["message"] = "Parsing AST & splitting code into chunks..."
@@ -93,13 +93,10 @@ def health() -> dict:
 @app.post("/api/repos")
 def submit_repo(body: RepoRequest) -> dict:
     """Start indexing a GitHub repo asynchronously and return a job_id."""
-    url = body.repo_url.strip().rstrip("/")
-    if not url.startswith(("https://", "http://")):
-        raise HTTPException(status_code=400, detail="Please enter a valid http(s) GitHub URL.")
-
-    repo_id = url.removesuffix(".git").split("/")[-1]
-    if not repo_id:
-        raise HTTPException(status_code=400, detail="Could not extract repository name from URL.")
+    try:
+        url, repo_id = github_repo_identity(body.repo_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     with LOCK:
         existing = REPOS.get(repo_id)

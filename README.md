@@ -39,11 +39,14 @@ Evaluated across 8 golden developer questions (78 chunks, `top_k=5`):
 
 ## Run Locally
 
+**Prerequisites:** Python 3.12 (the deployment pins 3.12.10), Git on your PATH, and a Gemini API key.
+
 1. **Create and activate a virtual environment:**
    ```bat
    python -m venv .venv
    .venv\Scripts\activate.bat
    ```
+   On Windows PowerShell, use `.\.venv\Scripts\Activate.ps1`; on macOS/Linux, use `source .venv/bin/activate` after creating the environment.
 2. **Install dependencies:**
    ```bat
    pip install -r requirements.txt
@@ -57,6 +60,14 @@ Evaluated across 8 golden developer questions (78 chunks, `top_k=5`):
    uvicorn server:app --reload
    ```
    Open **http://127.0.0.1:8000** in your browser (or visit `/docs` for interactive FastAPI docs).
+
+## Known Limitations
+
+- Use public GitHub repository URLs in the form `https://github.com/owner/repo` (an optional `.git` suffix is accepted).
+- Repository clones and indexes may be reused rather than refreshed from upstream on every request.
+- The index skips ignored folders, lockfiles, unsupported extensions, and files larger than 200 KB.
+- Retrieval metrics above are from eight questions on one repository; they are not a general accuracy estimate. Citation answers should be checked against the referenced source.
+- Embedding and chat calls require Gemini API access and may be limited by service quotas.
 
 ## Run Evaluation
 

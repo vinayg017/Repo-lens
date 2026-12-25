@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import re
 import subprocess
 
 SKIP_DIRS = {
@@ -36,20 +37,34 @@ ALLOWED_EXTENSIONS = {
 MAX_FILE_BYTES = 200_000  # Skip abnormally huge files (>200 KB)
 
 
-def clone_repo(repo_url: str, base_dir: Path = Path("repos")) -> Path:
-    """Shallow-clone a public GitHub repo into base_dir/<repo_name>."""
-    cleaned_url = repo_url.strip().rstrip("/")
-    if not cleaned_url.startswith(("https://", "http://")):
-        raise ValueError(f"Expected an http(s) GitHub URL, got: {repo_url}")
+def github_repo_identity(repo_url: str) -> tuple[str, str]:
+    """Return a canonical HTTPS clone URL and case-insensitive owner/repo ID."""
+    match = re.fullmatch(
+        r"https?://github\.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9_.-]+)/?",
+        repo_url.strip(),
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        raise ValueError("Enter a GitHub repository URL, e.g. https://github.com/owner/repo.")
 
-    repo_name = cleaned_url.removesuffix(".git").split("/")[-1]
-    target_dir = base_dir / repo_name
+    owner, name = (part.lower() for part in match.groups())
+    name = name.removesuffix(".git")
+    if name in {"", ".", ".."}:
+        raise ValueError("Invalid GitHub repository name.")
+    repo_id = f"{owner}/{name}"
+    return f"https://github.com/{repo_id}.git", repo_id
+
+
+def clone_repo(repo_url: str, base_dir: Path = Path("repos")) -> Path:
+    """Shallow-clone a public GitHub repo into base_dir/.github-cache/owner/repo."""
+    cleaned_url, repo_id = github_repo_identity(repo_url)
+    target_dir = base_dir / ".github-cache" / repo_id
 
     if target_dir.exists():
         print(f"[ingest] Repo already exists locally at: {target_dir}")
         return target_dir
 
-    base_dir.mkdir(parents=True, exist_ok=True)
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
     print(f"[ingest] Cloning {cleaned_url} into {target_dir} ...")
     subprocess.run(
         ["git", "clone", "--depth", "1", cleaned_url, str(target_dir)],
@@ -64,7 +79,7 @@ def read_code_files(repo_path: Path) -> list[dict]:
 
     for root, dirs, files in os.walk(repo_path):
         # Prune ignored folders in-place so os.walk never descends into them
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (Path(root) / d).is_symlink()]
 
         for filename in files:
             if filename in SKIP_FILES:
@@ -74,10 +89,15 @@ def read_code_files(repo_path: Path) -> list[dict]:
             if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:
                 continue
 
-            if file_path.stat().st_size > MAX_FILE_BYTES:
+            # Never follow repository symlinks, and skip unreadable files.
+            try:
+                if file_path.is_symlink() or not file_path.is_file():
+                    continue
+                if file_path.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                content = file_path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
                 continue
-
-            content = file_path.read_text(encoding="utf-8", errors="ignore")
             rel_path = file_path.relative_to(repo_path).as_posix()
             line_count = len(content.splitlines())
 

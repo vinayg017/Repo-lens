@@ -61,6 +61,13 @@ Evaluated across 8 golden developer questions (78 chunks, `top_k=5`):
    ```
    Open **http://127.0.0.1:8000** in your browser (or visit `/docs` for interactive FastAPI docs).
 
+## Quick Start: Ask Your First Question
+
+1. Open the local web app and enter `https://github.com/pallets/markupsafe` as the repository URL.
+2. Wait until indexing completes, then ask: "Where is HTML escaping implemented?"
+3. Open a file citation in the answer to compare the explanation with the source code.
+4. If indexing fails, check the repository URL, Git availability and Gemini API configuration before retrying.
+
 ## Known Limitations
 
 - Only public GitHub repository URLs are supported, using `https://github.com/owner/repo` (an optional `.git` suffix is accepted).

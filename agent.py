@@ -7,7 +7,7 @@ from google import genai
 from google.genai import errors, types
 
 from chunker import chunk_repo
-from ingest import clone_repo, read_code_files
+from ingest import clone_repo, read_code_files, read_indexed_lines
 from search import HybridIndex
 
 SYSTEM_PROMPT = """You are a senior software engineer helping a developer understand, debug, and extend a codebase.
@@ -30,7 +30,7 @@ class RepoAgent:
 
         self.repo_root = repo_dir.resolve()
         self.index = index
-        self.all_paths = sorted({c["file_path"] for c in index.chunks})
+        self.all_paths = sorted(index.file_paths)
         self.tool_trace: list[str] = []
         self.client = genai.Client(api_key=api_key)
         self.chat = self.client.chats.create(
@@ -74,17 +74,14 @@ class RepoAgent:
             return "\n\n".join(parts)
 
         def read_file(file_path: str, start_line: int = 1, end_line: int = 120) -> str:
-            """Read lines from a file inside the repository (up to 150 lines per call)."""
+            """Read an indexed file from list_files (up to 150 lines per call)."""
             step = f"read_file(file_path={file_path!r}, start_line={start_line}, end_line={end_line})"
             print(f"  [Tool] {step}")
             self.tool_trace.append(step)
-            target = (repo_root / file_path.strip()).resolve()
-
-            # Security guard: prevent escaping outside the cloned repository folder
-            if not target.is_relative_to(repo_root) or not target.is_file():
+            lines = read_indexed_lines(repo_root, file_path, index.file_paths)
+            if lines is None:
                 return f"Error: file '{file_path}' not found inside repository."
 
-            lines = target.read_text(encoding="utf-8", errors="ignore").splitlines()
             start = max(1, start_line)
             end = min(len(lines), max(start, min(end_line, start + 149)))
             numbered = [f"{i}: {lines[i - 1]}" for i in range(start, end + 1)]

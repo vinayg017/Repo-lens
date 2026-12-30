@@ -23,7 +23,7 @@ Browser UI ──POST /api/chat──► agent.py (Gemini Tool Loop) ◄──�
 * **`ingest.py`** — Shallow-clones repositories (`git clone --depth 1`) and prunes noise (`.git`, `node_modules`, lockfiles, oversized files).
 * **`chunker.py`** — Uses `tree-sitter` (Python, JavaScript, TypeScript) to split code along function/class boundaries with exact line numbers, with overlapping line windows for docs and configs.
 * **`search.py`** — Hybrid retrieval combining `rank-bm25` keyword matching and Gemini embeddings (`gemini-embedding-001`, 768 dims) merged via weighted Reciprocal Rank Fusion (RRF).
-* **`agent.py`** — Multi-turn Gemini agent (`gemini-3.5-flash-lite`) equipped with `list_files`, `search_code`, and `read_file` tools, path-traversal protection (`is_relative_to`), step limits, and `429`/`503` retry handling.
+* **`agent.py`** — Multi-turn Gemini agent (`gemini-3.5-flash-lite`) equipped with `list_files`, `search_code`, and `read_file` tools, reads restricted to indexed paths, step limits, and `429`/`503` retry handling.
 * **`eval.py`** — Automated retrieval evaluation (`Recall@5` & `MRR`) and live citation verification harness.
 * **`server.py` + `static/index.html`** — FastAPI backend with background indexing jobs, clickable citation proof viewer, repo file explorer, and feedback logging (`data/feedback.jsonl`).
 
@@ -72,17 +72,18 @@ Evaluated across 8 golden developer questions (78 chunks, `top_k=5`):
 
 - Only public GitHub repository URLs are supported, using `https://github.com/owner/repo` (an optional `.git` suffix is accepted).
 - Repositories are cached by owner and repository name. Repeated requests may reuse an existing clone or index rather than fetching the latest upstream changes.
-- The index skips symlinks, ignored folders, lockfiles, unsupported extensions, and files larger than 200 KB.
+- The index skips symlinks, ignored folders, lockfiles, unsupported extensions, and files larger than 200,000 bytes.
+- The citation viewer and the agent can read only files listed in **Repo Files**. Both recheck the size limit on each read. If a citation is unavailable, use the file browser to check the indexed path.
 - Retrieval metrics above are from eight questions on one repository; they are not a general accuracy estimate. Citation answers should be checked against the referenced source.
 - Embedding and chat calls require Gemini API access and may be limited by service quotas.
 
 ## Run Offline Regression Tests
 
 ```bash
-python -m unittest -v test_ingest
+python -m unittest discover -v
 ```
 
-These tests do not clone repositories or call Gemini.
+Install the dependencies first. The tests cover ingestion, file access, and citation highlighting. They run without a Gemini key, a live API call, or a network clone.
 
 ## Run Evaluation
 

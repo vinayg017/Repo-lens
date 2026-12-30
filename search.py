@@ -33,6 +33,7 @@ class HybridIndex:
 
         self.client = genai.Client(api_key=api_key)
         self.chunks = chunks
+        self.file_paths = frozenset(chunk["file_path"] for chunk in chunks)
         # Include file path and symbol name so searches match paths + function names too
         self.docs = [
             f"{c['file_path']} :: {c['symbol']}\n{c['content']}"[:6000]

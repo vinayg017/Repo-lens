@@ -1,4 +1,5 @@
-from pathlib import Path
+from collections.abc import Set
+from pathlib import Path, PurePosixPath
 import os
 import re
 import subprocess
@@ -73,6 +74,39 @@ def clone_repo(repo_url: str, base_dir: Path = Path("repos")) -> Path:
     return target_dir
 
 
+def _read_source(path: Path) -> str | None:
+    """Read at most the ingestion limit plus one byte to detect oversized files."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+            return None
+        with path.open("rb") as file:
+            data = file.read(MAX_FILE_BYTES + 1)
+    except OSError:
+        return None
+    if len(data) > MAX_FILE_BYTES:
+        return None
+    return data.decode("utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def read_indexed_lines(repo_dir: Path, path: str, indexed_paths: Set[str]) -> list[str] | None:
+    """Read only a file listed by this index, rejecting redirected or missing paths."""
+    # Preserve exact filenames first, then accept ./ prefixes and Windows separators.
+    if path not in indexed_paths:
+        path = PurePosixPath(path.strip().replace("\\", "/")).as_posix()
+        if path not in indexed_paths:
+            return None
+    try:
+        root = repo_dir.resolve(strict=True)
+        target = (root / path).resolve(strict=True)
+        # A symlink can redirect an indexed path even within the same repository.
+        if target.relative_to(root).as_posix() != path:
+            return None
+    except (OSError, RuntimeError, ValueError):
+        return None
+    content = _read_source(target)
+    return None if content is None else content.splitlines()
+
+
 def read_code_files(repo_path: Path) -> list[dict]:
     """Walk repo_path, skip noise, and collect readable source files."""
     collected: list[dict] = []
@@ -89,14 +123,8 @@ def read_code_files(repo_path: Path) -> list[dict]:
             if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:
                 continue
 
-            # Never follow repository symlinks, and skip unreadable files.
-            try:
-                if file_path.is_symlink() or not file_path.is_file():
-                    continue
-                if file_path.stat().st_size > MAX_FILE_BYTES:
-                    continue
-                content = file_path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
+            content = _read_source(file_path)
+            if content is None:
                 continue
             rel_path = file_path.relative_to(repo_path).as_posix()
             line_count = len(content.splitlines())

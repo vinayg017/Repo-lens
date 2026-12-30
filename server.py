@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from agent import RepoAgent
 from chunker import chunk_repo
-from ingest import clone_repo, github_repo_identity, read_code_files
+from ingest import clone_repo, github_repo_identity, read_code_files, read_indexed_lines
 from search import HybridIndex
 
 app = FastAPI(title="GitHub Repo Assistant", version="1.0.0")
@@ -163,7 +163,7 @@ def list_repo_files(repo_id: str) -> dict:
     repo_entry = REPOS.get(repo_id)
     if not repo_entry:
         raise HTTPException(status_code=404, detail="Repository not found.")
-    paths = sorted({c["file_path"] for c in repo_entry["index"].chunks})
+    paths = sorted(repo_entry["index"].file_paths)
     return {"repo_id": repo_id, "files": paths}
 
 
@@ -174,12 +174,10 @@ def read_cited_file(repo_id: str, path: str, start: int = 1, end: int = 60) -> d
     if not repo_entry:
         raise HTTPException(status_code=404, detail="Repository not found.")
 
-    repo_root = repo_entry["repo_dir"].resolve()
-    target = (repo_root / path.strip().replace("\\", "/")).resolve()
-    if not target.is_relative_to(repo_root) or not target.is_file():
+    all_lines = read_indexed_lines(repo_entry["repo_dir"], path, repo_entry["index"].file_paths)
+    if all_lines is None:
         raise HTTPException(status_code=404, detail="Cited file not found inside repository.")
 
-    all_lines = target.read_text(encoding="utf-8", errors="ignore").splitlines()
     view_start = max(1, start - 8)
     view_end = min(len(all_lines), max(end + 8, view_start + 30))
 

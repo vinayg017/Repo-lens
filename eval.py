@@ -3,7 +3,7 @@ import re
 import sys
 
 from chunker import chunk_repo
-from ingest import clone_repo, read_code_files
+from ingest import clone_repo, read_code_files, read_indexed_lines
 from search import HybridIndex
 
 # Golden evaluation dataset for pallets/markupsafe:
@@ -112,14 +112,12 @@ def evaluate_agent_citations(repo_dir: Path, index: HybridIndex) -> None:
         citations = CITATION_RE.findall(answer)
         valid = 0
         for rel_path, s_str, e_str in citations:
-            norm_path = rel_path.replace("\\", "/")
-            full_path = (repo_dir / norm_path).resolve()
-            if not full_path.is_file():
+            lines = read_indexed_lines(repo_dir, rel_path, index.file_paths)
+            if lines is None:
                 continue
-            total_lines = len(full_path.read_text(encoding="utf-8", errors="ignore").splitlines())
             start = int(s_str)
             end = int(e_str) if e_str else start
-            if 1 <= start <= end <= total_lines:
+            if 1 <= start <= end <= len(lines):
                 valid += 1
 
         total = len(citations)
